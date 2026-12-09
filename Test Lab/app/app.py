@@ -199,6 +199,7 @@ def latest_build():
         "status": status,
         "conclusion": run.get("conclusion") or "",
         "started_ago": _ago(started),
+        "started_at": started,
         "finished_ago": _ago(run.get("updated_at") or ""),
         "url": run.get("html_url", ""),
     }
@@ -254,7 +255,7 @@ def index():
                 else:
                     start_build(ip)
                     session["message"] = f"Build started. Remote Desktop will be allowed from {ip}."
-                    session["build_requested"] = True
+                    session["build_requested_at"] = datetime.now(timezone.utc).isoformat()
             else:
                 session["message"] = perform_vm_action(action)
         except Exception as exc:
@@ -265,7 +266,6 @@ def index():
 
     message = session.pop("message", None)
     error = session.pop("error", None)
-    build_requested = session.pop("build_requested", False)
 
     lab = "ready"
     status = "Unable to retrieve status"
@@ -291,10 +291,14 @@ def index():
             error = "Could not reach Azure. Try again in a minute."
 
     build = latest_build()
-    if (build and build["active"]) or build_requested:
+    requested_at = _recent_request()
+    if (build and build["active"]) or requested_at:
         lab_state = "building"
     else:
         lab_state = lab
+    # When the build started (for the elapsed timer): GitHub's start time, or the
+    # button press if GitHub hasn't listed the run yet.
+    build_started_at = (build["started_at"] if build and build["active"] else "") or requested_at or ""
     build_failed = bool(
         build and not build["active"] and build["conclusion"] not in ("", "success") and lab != "ready"
     )
@@ -318,10 +322,32 @@ def index():
         my_ip=visitor_ipv4(),
         rdp_ip=rdp_ip,
         cleanup_time=CLEANUP_TIME,
-        auto_refresh=(lab_state == "building" or vm_busy),
+        build_started_at=build_started_at,
+        auto_refresh=(vm_busy and lab_state != "building"),
         message=message,
         error=error,
     )
+
+
+def _recent_request():
+    """The time 'Build lab' was pressed, if within the last 90 seconds (GitHub can take
+    a few seconds to list a new run, so the page keeps showing 'Building' meanwhile)."""
+    value = session.get("build_requested_at", "")
+    try:
+        when = datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return ""
+    if (datetime.now(timezone.utc) - when).total_seconds() > 90:
+        session.pop("build_requested_at", None)
+        return ""
+    return value
+
+
+@app.route("/api/lab-state")
+def api_lab_state():
+    """Polled by the Building card: is a build still running? (No reload while it is.)"""
+    build = latest_build()
+    return jsonify({"building": bool((build and build["active"]) or _recent_request())})
 
 
 @app.route("/api/health")

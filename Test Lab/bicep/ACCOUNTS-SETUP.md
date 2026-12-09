@@ -1,12 +1,9 @@
 # Setting up Test Lab (sign-in, Key Vault, GitHub)
 
-Same approach as Tango (`komorebidev/tango`, `bicep/ACCOUNTS-SETUP.md`), with two differences:
-
-- **Invite only, always.** Only the emails in `-AllowedEmails` can open the page. There is no open sign-up mode. Everyone else sees *Not invited*.
-- **It reuses Tango's External ID tenant** (`tangousers`), so there is no new tenant to create. Test Lab gets its own app registration in it.
+Same as Tango's setup, except: **invite only** (just the emails in `-AllowedEmails`), and it **reuses Tango's External ID tenant** (only a new app registration).
 
 > [!WARNING]
-> **FUTURE WORK (same as Tango): sign-in has no client secret.** It uses the ID-token flow, so nothing expires. The recommended setup is the code flow with a client secret: create one on the `Test Lab` app registration and run `./setup-testlab.ps1 -UseClientSecret`. See Tango's guide, *Future work: client secret*.
+> **Future work (as in Tango):** sign-in has no client secret yet. To add one: create it on the `Test Lab` app registration, then `./setup-testlab.ps1 -UseClientSecret`.
 
 You need: about 30 minutes, the Entra admin center, and PowerShell (Azure Cloud Shell or a Codespace with `pwsh`).
 
@@ -40,8 +37,6 @@ At <https://entra.microsoft.com>, switch to the **Tango Users** tenant (gear ico
 4. **Issuer URL:** the same as Tango's: `https://tangousers.ciamlogin.com/<tenant ID>/v2.0`. (Tango's is saved in its Key Vault: `az keyvault secret show --vault-name tangokv-<suffix> --name auth-issuer --query value -o tsv`.)
 5. **External Identities** → **User flows** → `signin-email` → **Applications** → **+ Add application** → **Test Lab** → **Select**. (Email codes, same as Tango.)
 
-Anyone could still create a sign-in in the tenant through that flow (as with Tango), but Test Lab only lets in the emails on its list.
-
 ## 2. Run the setup script
 
 Switch back to your **normal** directory. In Cloud Shell (PowerShell):
@@ -60,18 +55,11 @@ If the old `testlabapp-<suffix>` resource group still exists, delete it first (`
 
 It asks for the GitHub token from step 3. Press **Enter** to skip it for now and add it later with `-GitHubToken`.
 
-It, in order:
-
-1. Reads what is there now (app settings, Key Vault, sign-in settings).
-2. Deploys `main.bicep`: web app, Key Vault, sign-in settings, and the role that lets the page start and stop the VM.
-3. Saves the secrets to Key Vault: the VM username (`auser` unless you pass `-VmUsername`), **a newly made VM password** (or the old one from the app settings, so today's VM still matches), the GitHub token, and the sign-in client ID and issuer.
-4. Restarts the app.
-
-It never prints a secret. If the deployment fails it says so in red and stops; fix it and run it again.
+It deploys `main.bicep`, saves the secrets to Key Vault (VM username `auser`, a new random VM password, the GitHub token, the sign-in values) and restarts the app. It never prints a secret. If it fails it says so in red; fix it and run it again.
 
 ## 3. GitHub token for the Build lab button
 
-The page runs the build workflow through GitHub's API, so it needs a token that can do only that:
+The Build lab button needs a token that can only run this repo's workflows:
 
 1. GitHub → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
 2. Name `testlab-build`. Expiration: the longest offered (put the date in your calendar).
@@ -88,16 +76,14 @@ cd ..
 ./setup-github.ps1
 ```
 
-It creates two sign-ins with no passwords (GitHub uses short-lived tokens):
+It creates two password-less sign-ins for GitHub:
 
 | Sign-in | Allowed to | Trusted for |
 |---|---|---|
 | `github-deploy` (shared with Tango) | Deploy web apps | This repo's `main` branch |
 | `github-testlab-builder` | Contributor on the subscription (it creates `testlab-<suffix>`) | Only jobs using the GitHub environment `testlab`, which only runs from `main` |
 
-It also creates the `testlab` environment and saves the secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and `TESTLAB_BUILDER_CLIENT_ID`.
-
-Then push anything to `Test Lab/app` (or **Actions** → **Test Lab · deploy app** → **Run workflow**) to deploy the new code.
+It also creates the `testlab` environment and saves the repo secrets. Then run **Actions** → **Test Lab · deploy app** once to put the code on the new app.
 
 ## 5. Check it
 
