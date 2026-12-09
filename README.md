@@ -1,3 +1,3 @@
 # ideas
 
-* For fun deployments
+* For improving workflows
