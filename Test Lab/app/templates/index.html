@@ -4,278 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Test Lab · {{ vm_name }}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <style>
-        /* ===== Design tokens · Test Lab UI =====
-           Palette: Sand. To switch, replace the four --accent* values:
-           Amber  #F5A524 / #FDF1DC / #2A1D05 / #9A5800
-           Coral  #F4782E / #FDE7D9 / #2B1406 / #A9471A
-           Teal   #187780 / #DCEEEF / #FFFFFF / #14656D
-           Sand   #E8B48A / #F6EADF / #2A1C10 / #85552F */
-        :root {
-            --accent: #E8B48A;
-            --accent-soft: #F6EADF;
-            --on-accent: #2A1C10;
-            --accent-text: #85552F;
-            --accent-wash: #F8E6D6;
-
-            --ground: #E9E8E5;
-            --panel: #FBFAF8;
-            --card: #FFFFFF;
-            --line: #ECEAE6;
-            --line-strong: #DEDBD5;
-            --track: #F1EFEB;
-            --ink: #1F1E1C;
-            --ink-muted: #5F5D58;
-
-            --ok: #2F9E62;   --ok-bg: #E3F2E9;   --ok-text: #1E6B42;
-            --busy: #E0A22A; --busy-bg: #FBEFD6; --busy-text: #855000;
-            --idle: #8E8B84; --idle-bg: #ECEBE8; --idle-text: #4A4843;
-            --danger-text: #A12C22; --danger-bg: #FBE4E1; --danger-ink: #8E2219;
-
-            --r-panel: 32px; --r-card: 22px; --r-control: 14px;
-            --font: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
-            --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-        }
-
-        * { box-sizing: border-box; }
-        body {
-            margin: 0;
-            min-height: 100vh;
-            background: var(--ground);
-            color: var(--ink);
-            font-family: var(--font);
-            -webkit-font-smoothing: antialiased;
-            padding: 48px 24px;
-        }
-        button { font: inherit; }
-        :focus-visible { outline: 3px solid var(--accent-text); outline-offset: 2px; }
-
-        .panel {
-            max-width: 1180px;
-            margin: 0 auto;
-            background: var(--panel);
-            border-radius: var(--r-panel);
-            padding: 40px;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 32px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.06);
-        }
-
-        /* --- Left column --- */
-        .aside {
-            flex: 1 1 260px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            gap: 32px;
-            padding: 8px 8px 8px 4px;
-        }
-        .eyebrow { font-size: 15px; font-weight: 500; color: var(--ink-muted); }
-        .vm-name { font-size: 22px; font-weight: 500; overflow-wrap: anywhere; }
-        .headline { display: flex; flex-direction: column; gap: 12px; }
-        h1 {
-            margin: 0;
-            font-size: clamp(44px, 7vw, 64px);
-            font-weight: 300;
-            letter-spacing: -0.04em;
-            line-height: 1;
-        }
-        .status {
-            align-self: flex-start;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 6px 12px;
-            border-radius: 999px;
-            font-size: 14px;
-            font-weight: 600;
-            background: var(--idle-bg);
-            color: var(--idle-text);
-        }
-        .status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--idle); }
-        .status.is-running { background: var(--ok-bg); color: var(--ok-text); }
-        .status.is-running .dot { background: var(--ok); }
-        .status.is-busy { background: var(--busy-bg); color: var(--busy-text); }
-        .status.is-busy .dot { background: var(--busy); animation: pulse 1.2s ease-in-out infinite; }
-        @keyframes pulse { 50% { opacity: 0.3; } }
-
-        .refresh {
-            align-self: flex-start;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            min-height: 44px;
-            font-size: 14px;
-            font-weight: 600;
-            color: #3A3935;
-            text-decoration: none;
-        }
-        .refresh:hover { color: var(--ink); }
-
-        /* --- Right column --- */
-        .grid {
-            flex: 999 1 560px;
-            min-width: 0;
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px;
-        }
-        .full { grid-column: 1 / -1; }
-        .card {
-            background: var(--card);
-            border: 1px solid var(--line);
-            border-radius: var(--r-card);
-            padding: 24px 26px;
-            display: flex;
-            flex-direction: column;
-            gap: 18px;
-            min-width: 0;
-        }
-        .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-        .card-title { font-size: 14px; font-weight: 600; }
-        .muted { font-size: 13px; color: var(--ink-muted); }
-        .tag { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); }
-
-        .notice {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            padding: 16px 20px;
-            border-radius: 18px;
-            background: var(--card);
-            border: 1px solid var(--line);
-        }
-        .notice-icon {
-            flex: none;
-            width: 32px; height: 32px;
-            border-radius: 50%;
-            display: inline-flex; align-items: center; justify-content: center;
-            background: var(--accent-soft);
-            color: var(--accent-text);
-        }
-        .notice-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-        .notice-title { font-size: 14px; font-weight: 600; }
-        .notice-text { font-size: 13px; color: var(--ink-muted); overflow-wrap: anywhere; }
-        .notice.is-error { background: var(--danger-bg); border-color: transparent; }
-        .notice.is-error .notice-icon { background: #FFFFFF; color: var(--danger-ink); }
-        .notice.is-error .notice-title, .notice.is-error .notice-text { color: var(--danger-ink); }
-
-        .connection {
-            min-height: 200px;
-            justify-content: space-between;
-            gap: 24px;
-            background: linear-gradient(180deg, #FFFFFF 0%, var(--accent-wash) 100%);
-        }
-        .ip {
-            font-size: clamp(40px, 7vw, 72px);
-            font-weight: 300;
-            letter-spacing: -0.04em;
-            line-height: 1;
-            overflow-wrap: anywhere;
-        }
-        .pill-btn {
-            min-height: 36px;
-            padding: 0 14px;
-            border: 1px solid var(--line-strong);
-            border-radius: 999px;
-            background: #FFFFFF;
-            color: #3A3935;
-            font-size: 12px;
-            font-weight: 600;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
-            cursor: pointer;
-        }
-        .pill-btn:hover { border-color: var(--accent-text); color: var(--accent-text); }
-
-        .field { display: flex; flex-direction: column; gap: 4px; }
-        .field + .field { padding-top: 14px; border-top: 1px solid #F0EEEA; }
-        .field-label { font-size: 12px; color: var(--ink-muted); }
-        .field-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-        .field code {
-            font-family: var(--mono);
-            font-size: 17px;
-            font-weight: 500;
-            overflow-wrap: anywhere;
-            min-width: 0;
-        }
-        .field code.masked { letter-spacing: 0.1em; }
-        .icon-btns { display: flex; flex: none; }
-        .icon-btn {
-            width: 44px; height: 44px;
-            border: 0;
-            border-radius: 10px;
-            background: transparent;
-            color: var(--ink-muted);
-            display: inline-flex; align-items: center; justify-content: center;
-            cursor: pointer;
-        }
-        .icon-btn:hover { background: var(--track); color: var(--ink); }
-
-        .power { justify-content: space-between; }
-        .segmented {
-            display: flex;
-            gap: 6px;
-            padding: 5px;
-            border-radius: 999px;
-            background: var(--track);
-        }
-        .segmented button {
-            flex: 1;
-            min-height: 44px;
-            border: 0;
-            border-radius: 999px;
-            background: transparent;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.15s, color 0.15s;
-        }
-        .btn-start { background: var(--accent) !important; color: var(--on-accent); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
-        .btn-start:hover { filter: brightness(0.96); }
-        .btn-stop { color: var(--danger-text); }
-        .btn-stop:hover { background: #FFFFFF !important; }
-        form.is-sending button { opacity: 0.55; pointer-events: none; }
-
-        .toast {
-            position: fixed;
-            left: 50%;
-            bottom: 24px;
-            transform: translate(-50%, 20px);
-            padding: 10px 18px;
-            border-radius: 999px;
-            background: var(--ink);
-            color: #FFFFFF;
-            font-size: 13px;
-            font-weight: 600;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.2s, transform 0.2s;
-        }
-        .toast.show { opacity: 1; transform: translate(-50%, 0); }
-
-        @media (max-width: 720px) {
-            body { padding: 16px 12px; }
-            .panel { padding: 24px 20px; border-radius: 24px; gap: 24px; }
-            .aside { gap: 20px; }
-            .grid { grid-template-columns: minmax(0, 1fr); }
-            .connection { min-height: 0; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-            .status.is-busy .dot { animation: none; }
-            .toast { transition: none; }
-        }
-    </style>
-</head>
+{% include "_head.html" %}
+{% if auto_refresh %}    <meta http-equiv="refresh" content="20; url={{ url_for('index') }}">
+{% endif %}</head>
 <body>
 {% set status_lower = (vm_status or "")|lower %}
 {% if "running" in status_lower %}
     {% set status_class = "is-running" %}
-{% elif "starting" in status_lower or "stopping" in status_lower or "deallocating" in status_lower %}
+{% elif "building" in status_lower or "starting" in status_lower or "stopping" in status_lower or "deallocating" in status_lower %}
     {% set status_class = "is-busy" %}
 {% else %}
     {% set status_class = "" %}
@@ -295,10 +31,18 @@
                 <span class="dot" aria-hidden="true"></span>{{ vm_status }}
             </span>
         </div>
-        <a class="refresh" href="{{ url_for('index') }}">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
-            Refresh status
-        </a>
+        <div class="aside-foot">
+            <a class="refresh" href="{{ url_for('index') }}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+                Refresh status
+            </a>
+            {% if user_email %}
+            <div class="account">
+                <span class="account-email">{{ user_email }}</span>
+                <a class="account-link" href="{{ url_for('auth.logout') }}">Sign out</a>
+            </div>
+            {% endif %}
+        </div>
     </aside>
 
     <div class="grid">
@@ -327,6 +71,57 @@
         </div>
         {% endif %}
 
+        {% if build_failed %}
+        <div class="notice is-error full" role="alert">
+            <span class="notice-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>
+            </span>
+            <div class="notice-body">
+                <span class="notice-title">The last build failed ({{ build.finished_ago }})</span>
+                <span class="notice-text">See what went wrong on <a href="{{ build.url }}" target="_blank" rel="noopener">GitHub</a>, then try again.</span>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if lab_state == "building" %}
+        <section class="card lab-card full" aria-labelledby="lab-title">
+            <div class="card-head">
+                <span class="card-title" id="lab-title">Building the lab</span>
+                <span class="tag">About 5–10 min</span>
+            </div>
+            <div class="lab-body">
+                <div class="lab-big">Building…</div>
+                <div class="progress" aria-hidden="true"><span></span></div>
+                <div class="muted">
+                    {% if build and build.started_ago %}Started {{ build.started_ago }}. {% endif %}This page refreshes by itself.
+                    {% if build and build.url %}<a href="{{ build.url }}" target="_blank" rel="noopener">Watch on GitHub</a>{% endif %}
+                </div>
+            </div>
+        </section>
+        {% elif lab_state == "missing" %}
+        <section class="card lab-card full" aria-labelledby="lab-title">
+            <div class="card-head">
+                <span class="card-title" id="lab-title">Lab</span>
+                <span class="tag">Deleted nightly at {{ cleanup_time }}</span>
+            </div>
+            <div class="lab-body">
+                <div class="lab-big">Not built</div>
+                <div class="muted">The lab VM doesn't exist right now. Building it takes about 5–10 minutes{% if my_ip %}, and Remote Desktop will be allowed from your IP <code>{{ my_ip }}</code>{% endif %}.</div>
+            </div>
+            {% if github_ready %}
+            <form method="POST" class="lab-actions" data-busy-form>
+                <button type="submit" name="action" value="build" class="btn btn-primary">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>
+                    Build lab
+                </button>
+            </form>
+            {% else %}
+            <div class="muted">The Build lab button isn't set up yet: run <code>bicep/setup-testlab.ps1 -GitHubToken …</code>, or build it from GitHub Actions.</div>
+            {% endif %}
+        </section>
+        {% endif %}
+
+        {% if lab_exists %}
         <section class="card connection full" aria-labelledby="conn-title">
             <div class="card-head">
                 <span class="card-title" id="conn-title">Connection</span>
@@ -334,11 +129,26 @@
             </div>
             <div>
                 <div class="ip">{{ vm_ip }}</div>
-                <div class="muted" style="margin-top: 6px">Public IP · use with Remote Desktop or SSH</div>
+                <div class="muted" style="margin-top: 6px">Public IP · use with Remote Desktop</div>
             </div>
+            {% if rdp_ip %}
+            <div class="rdp-row">
+                {% if my_ip and my_ip != rdp_ip %}
+                <span class="rdp-text is-warn">Remote Desktop is allowed from <code>{{ rdp_ip }}</code>, but you're on <code>{{ my_ip }}</code>.</span>
+                {% if github_ready and lab_state != "building" %}
+                <form method="POST" data-busy-form>
+                    <button type="submit" name="action" value="build" class="pill-btn">Allow my IP</button>
+                </form>
+                {% endif %}
+                {% else %}
+                <span class="rdp-text">Remote Desktop is allowed from your IP <code>{{ rdp_ip }}</code>.</span>
+                {% endif %}
+            </div>
+            {% endif %}
         </section>
+        {% endif %}
 
-        <section class="card" aria-labelledby="cred-title">
+        <section class="card{% if not lab_exists %} full{% endif %}" aria-labelledby="cred-title">
             <span class="card-title" id="cred-title">Credentials</span>
             <div class="field">
                 <span class="field-label">Username</span>
@@ -371,17 +181,20 @@
             </div>
         </section>
 
+        {% if lab_exists %}
         <section class="card power" aria-labelledby="power-title">
             <div class="card-head">
                 <span class="card-title" id="power-title">Power</span>
                 <span class="tag">Deallocate on stop</span>
             </div>
-            <form method="POST" class="segmented" id="power-form">
+            <form method="POST" class="segmented" data-busy-form>
                 <button type="submit" name="action" value="start" class="btn-start">Start</button>
                 <button type="submit" name="action" value="stop" class="btn-stop">Stop / Deallocate</button>
             </form>
-            <span class="muted">Status refreshes from Azure each time the page loads.</span>
+            <span class="muted">The lab is deleted every night at {{ cleanup_time }}.</span>
         </section>
+
+        {% endif %}
 
     </div>
 </main>
@@ -439,15 +252,14 @@
             });
         }
 
-        var form = document.getElementById("power-form");
-        if (form) {
+        document.querySelectorAll("[data-busy-form]").forEach(function (form) {
             form.addEventListener("submit", function () {
                 // Don't disable the buttons: that would drop the clicked button's
                 // name/value from the POST. Just dim them to block double clicks.
                 form.classList.add("is-sending");
                 form.setAttribute("aria-busy", "true");
             });
-        }
+        });
     })();
 </script>
 </body>

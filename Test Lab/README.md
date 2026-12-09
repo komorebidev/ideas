@@ -1,6 +1,17 @@
 # Test Lab
 
-* Spins up Azure VM with web page that shows the IP and login info
+A Windows test VM on Azure, with a web page (`labapp-<suffix>`) to build, start, stop and connect to it.
+
+* **Sign in** with an email code. Only invited emails get in.
+* **No secrets to type:** the VM username and password are in Key Vault and shown on the page.
+* **The lab is deleted every night at 19:00 JST** (Lab Cleanup). The web page stays: press **Build lab** and it's back in 5–10 minutes, with Remote Desktop allowed from your current IP.
+* **IP changed?** Press **Allow my IP**.
+* App code deploys itself through GitHub Actions on every push to `Test Lab/app`.
+
+Setup, first time and later changes: [bicep/ACCOUNTS-SETUP.md](bicep/ACCOUNTS-SETUP.md). How the Azure side fits together: [bicep/README.md](bicep/README.md).
+
+## Client PC
+
 * When using Azure VPN client on test lab sometimes needs certificate install
 
 # First-time setup
@@ -226,20 +237,13 @@ Get-ChildItem Cert:\LocalMachine\Root |
     Format-Table Subject, Thumbprint, NotAfter -AutoSize
 ```
 
-# Build the deployment zip
+# Deploy the app by hand (fallback)
 
-Run from the `app` folder. It packages the app into `Test Lab/app.zip` (skips `.venv`, `__pycache__` and the script itself). Same script as the Tango repo.
+Normally GitHub Actions deploys the app on every push to `Test Lab/app` (workflow **Test Lab · deploy app**). If GitHub isn't available:
 
 ```powershell
 cd app
-python zip.py
-```
-
-# Deploy
-
-Run from the `Test Lab` folder (where `app.zip` is), after building the zip. Deploys to `labapp-<suffix>` in `testlabapp-<suffix>`, where `<suffix>` is the last 4 characters of the current subscription ID. Same script as the Tango repo.
-
-```powershell
+python zip.py      # packages the app into Test Lab/app.zip (same script as Tango)
 cd ..
-./deploy.ps1
+./deploy.ps1       # deploys app.zip to labapp-<suffix> in testlabapp-<suffix>
 ```

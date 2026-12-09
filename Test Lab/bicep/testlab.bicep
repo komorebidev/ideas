@@ -1,5 +1,8 @@
 param location string
 param subscriptionSuffix string
+
+// Both come from Key Vault (lab.bicep reads them with getSecret), so both are @secure.
+@secure()
 param adminUsername string
 
 @secure()
@@ -117,6 +120,3 @@ resource autoShutdown 'Microsoft.DevTestLab/schedules@2018-09-15' = {
 output vmPublicIpAddress string = publicIp.properties.ipAddress
 output vmPrivateIpAddress string = nic.properties.ipConfigurations[0].properties.privateIPAddress
 output vmName string = vmName
-output adminUsername string = adminUsername
-@secure()
-output adminPassword string = adminPassword

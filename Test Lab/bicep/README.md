@@ -1,134 +1,72 @@
-# Azure Lab Web App (`labapp-d3c0`)
+# Test Lab on Azure
 
-A Python/Flask web application designed to run on Azure App Service for managing and interacting with Azure Virtual Machines using Managed Identities and Azure Resource Manager (ARM) APIs.
+A Flask web page (`labapp-<suffix>`) to build, start, stop and connect to a Windows test VM. `<suffix>` = the last 4 characters of the subscription ID (e.g. `d3c0`).
 
-## Marketplace Image
+Sign-in setup, first-time steps and the quick reference are in [ACCOUNTS-SETUP.md](ACCOUNTS-SETUP.md).
+
+## Two halves
+
+| | **Permanent** | **Lab (disposable)** |
+|---|---|---|
+| Resource group | `testlabapp-<suffix>` | `testlab-<suffix>` |
+| What's in it | Web app + plan, Key Vault `testlabkv-<suffix>` (plus a custom role on the subscription) | Network, Remote Desktop rule (NSG), public IP, VM `labvm-<suffix>`, auto-shutdown |
+| Bicep | `main.bicep` | `lab.bicep` |
+| Deployed by | `setup-testlab.ps1` (you, by hand, rarely) | The web page's **Build lab** button, or the **Test Lab · build lab** workflow |
+| Deleted at 19:00 JST? | No | Yes (the Lab Cleanup runbook deletes `testlab-*`) |
+
+The cleanup pattern `testlab-*` does not match `testlabapp-*`, so the web page and Key Vault stay up overnight and can rebuild the lab the next day. Don't rename the app's resource group to anything starting with `testlab-`.
+
+## Three separate deploys
+
+| | How | When |
+|---|---|---|
+| **App code** (`Test Lab/app`) | GitHub Actions `testlab-app.yml` | Every push to `main` that changes `Test Lab/app` |
+| **Lab** (`lab.bicep`) | GitHub Actions `testlab-build.yml` | **Build lab** / **Allow my IP** on the page, **Run workflow** on GitHub, or a schedule |
+| **Azure setup** (`main.bicep`) | `./setup-testlab.ps1` | Only when sign-in, the invite list, secrets or Azure resources change |
+
+A `main.bicep` redeploy never touches the app code, and never touches the lab. If the web app itself is ever re-created, it starts empty: run **Test Lab · deploy app** on GitHub (**Actions** → **Run workflow**).
+
+## Secrets: all in Key Vault
+
+Nothing is typed in by hand. App settings point at Key Vault (`@Microsoft.KeyVault(...)`), so a redeploy can't blank them.
+
+| Key Vault secret | Made by | Used by |
+|---|---|---|
+| `vm-admin-username` | `setup-testlab.ps1` (default `auser`, or `-VmUsername`) | `lab.bicep` (new VMs) and the page |
+| `vm-admin-password` | `setup-testlab.ps1` makes a strong one (`-NewVmPassword` for a new one) | `lab.bicep` (new VMs) and the page |
+| `github-token` | You paste it once (`setup-testlab.ps1` asks) | The page's **Build lab** button |
+| `auth-client-id`, `auth-issuer` | `setup-testlab.ps1` saves them so later runs remember | Sign-in |
+
+`lab.bicep` reads the username and password with `getSecret()` while it deploys, so they never pass through GitHub. A new password only applies to VMs built after it was made.
+
+## Build the lab by hand (if GitHub isn't available)
+
+From this folder, signed in to your normal Azure account, on the PC you'll use for Remote Desktop:
+
+```powershell
+$clientIp = (Invoke-RestMethod -Uri "https://ipinfo.io/ip").Trim()
+az deployment sub create --name testlab-lab --location japaneast --template-file lab.bicep --parameters clientIp=$clientIp
+```
+
+Run it again when your IP changes: on a lab that exists it only updates the Remote Desktop rule.
+
+## Deploy the app code by hand (if GitHub isn't available)
+
+From `Test Lab/app`: `python zip.py`, then from `Test Lab`: `./deploy.ps1`.
+
+## Marketplace image
 
 - **Publisher:** `microsoftwindowsdesktop`
 - **Offer:** `windows11preview-arm64`
-- **Plan / SKU:** `win11-25h2-ent`
+- **Plan / SKU:** `win11-22h2-ent` (in `testlab.bicep`)
+- **VM size:** `Standard_B2ps_v2`
 
-## VM Size
-
-Example: `Standard_D2ps_v5` (2 vCPUs, 8 GiB RAM).
-
-## Notes
+Notes:
 
 - Verify image and VM size availability in the target region.
 - Windows ARM64 Preview may have compatibility limitations.
 - Check Marketplace licensing requirements.
-- Secure RDP access
-- Auto shutdown at 19pm JST
-- Don't forget the resources are deployed into two different rg
-- Make sure to turn on easy auth from the app service otherwise it will not return anything
-
-## Validate
-
-```powershell
-# Make sure your variables/parameters are defined first
-$today = Get-Date -Format "yyyy-MM-dd"
-$aPass = "${today}Pass!"
-$clientIp = (Invoke-RestMethod -Uri "https://ipinfo.io/ip")
-
-# Run the validation
-az deployment sub validate `
-    --location japaneast `
-    --template-file main.bicep `
-    --parameters clientIp=$clientIp adminUsername='auser' adminPassword=$aPass 
-```
-
-## Validate from Office
-```powershell
-function Get-TodayDateString {
-    $dateString = Get-Date -Format "yyyyMMdd"
-    return $dateString
-}
-$today = Get-Date -Format "yyyyMMdd"
-$aPass = "${today}Pass!"
-$clientIp = "121.101.121.13"
-
-# Run the validation
-az deployment sub validate `
-    --location japaneast `
-    --template-file main.bicep `
-    --parameters clientIp=$clientIp adminUsername='auser' adminPassword=$aPass
-```
-
-## Deploy
-
-```powershell
-function Get-TodayDateString {
-    $dateString = Get-Date -Format "yyyyMMdd"
-    return $dateString
-}
-
-# Example Usage:
-$today = Get-TodayDateString
-$clientIp = (Invoke-RestMethod -Uri "https://ipinfo.io/ip")
-
-$aPassword = "${today}Pass!"
-
-az deployment sub create `
-    --location japaneast `
-    --template-file main.bicep `
-    --parameters clientIp=$clientIp adminUsername='auser' adminPassword=$aPassword
-```
-
-## Deploy from Office
-
-```powershell
-function Get-TodayDateString {
-    $dateString = Get-Date -Format "yyyyMMdd"
-    return $dateString
-}
-
-# Example Usage:
-$today = Get-TodayDateString
-
-# Add letters, symbols, and ensure length >= 12 (e.g., Admin-$today!)
-$aPassword = "${today}Pass!"
-$clientIp = "121.101.121.13"
-
-az deployment sub create `
-    --location japaneast `
-    --template-file main.bicep `
-    --parameters clientIp=$clientIp adminUsername='auser' adminPassword=$aPassword
-```
-
-* If running from Azure Shell, manually set the client IP variable
-
-```powershell
-$ClientIp = "xxx"
-```
-
-### Package zip command
-
-* Inside the package or app directory (flask files)
-
-```python
-python -c "import os, zipfile; zip_path = '../app.zip'; zipf = zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED); [zipf.write(os.path.relpath(os.path.join(r, f), '.')) for r, d, fs in os.walk('.') for f in fs if os.path.relpath(os.path.join(r, f), '.') != '../app.zip']; zipf.close(); print(f'Successfully created zip at: {os.path.abspath(zip_path)}')"
-```
-
-### Flask zip upload (hard-coded)
-
-```powershell
-az webapp deploy --name labapp-d3c0 --resource-group testlabapp-d3c0 --src-path app.zip --type zip
-```
-
-### Flask zip upload (variables)
-
-```powershell
-$subId = az account show --query id --output tsv
-$suffix = $subId.Substring($subId.Length - 4)
-$rg = "testlabapp-$suffix"
-$app = "labapp-$suffix"
-
-az webapp deploy `
-  --resource-group $rg `
-  --name $app `
-  --src-path "app.zip" `
-  --type zip
-```
+- The VM also shuts itself down at 19:00 JST (`testlab.bicep`), and the whole lab resource group is deleted at the same time.
 
 ## Check service plan tier
 
@@ -151,14 +89,15 @@ az appservice plan update --name testlab-plan-d3c0 --resource-group testlabapp-d
 ```powershell
 az appservice plan update --name testlab-plan-d3c0 --resource-group testlabapp-d3c0 --sku F1
 ```
+
 ## Get Public IP
 
 ```powershell
 $subscriptionId = az account show --query id -o tsv
 $subscriptionSuffix = $subscriptionId.Substring($subscriptionId.Length - 4)
 
-$resourceGroupName = "testLab-$subscriptionSuffix"
-$vmName = "test-lab-$subscriptionSuffix"
+$resourceGroupName = "testlab-$subscriptionSuffix"
+$vmName = "labvm-$subscriptionSuffix"
 $publicIpName = "$vmName-pip"
 
 $publicIp = az network public-ip show `
@@ -236,7 +175,8 @@ During the deployment and configuration of this lab application, several key iss
   ```
 ### 5. Entra ID Authentication (`401 Unauthorized`)
 * **Problem:** Code-level security checks look for Easy Auth headers (`X-MS-CLIENT-PRINCIPAL`). Without Microsoft Entra ID configured, the app returns a `401 Authentication Required` message.
-* **Fix:** Either configure Microsoft Entra ID (Easy Auth) under the **Authentication** blade in the Azure Portal, or comment out the `require_authentication()` block in `app.py` for direct testing.
+* **Fix (old):** Configure Microsoft Entra ID (Easy Auth) under the **Authentication** blade in the Azure Portal.
+* **Now:** Sign-in is email codes through Entra External ID, set up by `setup-testlab.ps1` (see ACCOUNTS-SETUP.md). The page sends you to `/login` instead of answering 401, and only emails on the invite list get in.
 
 ---
 
@@ -253,8 +193,9 @@ During the deployment and configuration of this lab application, several key iss
 3. **Tail Live Logs:**
    ```powershell
    az webapp log tail --name labapp-d3c0 --resource-group testlabapp-d3c0
+   ```
 
-   # Azure Test Lab — RDP Client IP
+# Azure Test Lab — RDP Client IP
 
 ## Client IP Problem
 
@@ -287,10 +228,12 @@ $clientIp
 
 ## Deploy with the Correct IP
 
-Pass the PC's public IP to the Bicep deployment:
+Easiest: open the web page from the PC you'll use for Remote Desktop and press **Allow my IP** (or **Build lab**). The page uses the IP your browser connects from, which avoids the Codespaces problem above.
+
+By hand, pass the PC's public IP to `lab.bicep`:
 
 ```powershell
-az deployment sub create --location japaneast --template-file main.bicep --parameters location=japaneast subscriptionSuffix=d3c0 clientIp=20.210.133.210
+az deployment sub create --name testlab-lab --location japaneast --template-file lab.bicep --parameters clientIp=20.210.133.210
 ```
 
 Replace the IP with the current value returned by the lookup command. Ensure the template path and other parameters match your deployment.
@@ -307,5 +250,5 @@ The source should match the PC's current public IP, followed by `/32`.
 
 - Restrict RDP access to your own public IP using `/32`.
 - Do not use `Any IP` for permanent RDP access.
-- If your public IP changes, update the `clientIp` parameter and redeploy.
+- If your public IP changes, press **Allow my IP** on the web page (or run the build workflow / `lab.bicep` again with the new IP).
 - If RDP still fails with the correct IP, check the VM's NIC-level NSG, effective security rules, public IP assignment, and Windows RDP configuration.

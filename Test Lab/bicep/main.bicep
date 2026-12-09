@@ -1,114 +1,94 @@
 targetScope = 'subscription'
 
-@description('Azure region where the test lab will be created.')
+// The PERMANENT half of Test Lab: the web app and its Key Vault, in testlabapp-<suffix>.
+// The nightly cleanup deletes resource groups matching testlab-*, which does not match
+// testlabapp-*, so all of this stays up and the page can rebuild the lab.
+// The DISPOSABLE half (network + VM in testlab-<suffix>) is lab.bicep.
+//
+// Deploy only with setup-testlab.ps1: it saves the secrets to Key Vault after this runs.
+
+@description('Azure region.')
 param location string = 'japaneast'
 
-@description('Admin username for the test VM.')
-param adminUsername string
+@description('Emails allowed to use the Test Lab web app, comma-separated. Empty = nobody.')
+param allowedEmails string = ''
 
-@secure()
-@description('Admin password for the test VM.')
-param adminPassword string
+@description('Client ID of the sign-in app registration in the External ID tenant. Empty = sign-in off.')
+param authClientId string = ''
 
-@description('Your local public IP address for RDP access.')
-param clientIp string
+@description('OpenID issuer of the External ID user flow.')
+param authIssuer string = ''
 
-var subscriptionSuffix = substring(subscription().id, length(subscription().id) - 4, 4)
-var labresourceGroupName = 'testlab-${subscriptionSuffix}'
-var appresourceGroupName = 'testlabapp-${subscriptionSuffix}'
+@description('Sign in with a client secret (recommended). false = no secret. FUTURE WORK: see ACCOUNTS-SETUP.md.')
+param authUseClientSecret bool = false
 
-resource labresourceGroup 'Microsoft.Resources/resourceGroups@2025-04-01' = {
-  name: labresourceGroupName
+@description('Object ID of the person deploying, so they may write Key Vault secrets.')
+param adminPrincipalId string = ''
+
+@description('GitHub repo whose workflows build the lab and deploy the app (owner/name).')
+param githubRepository string = 'komorebidev/ideas'
+
+var suffix = substring(subscription().id, length(subscription().id) - 4, 4)
+var appResourceGroupName = 'testlabapp-${suffix}'
+var labResourceGroupName = 'testlab-${suffix}'
+var keyVaultName = 'testlabkv-${suffix}'
+
+resource appResourceGroup 'Microsoft.Resources/resourceGroups@2025-04-01' = {
+  name: appResourceGroupName
   location: location
 }
-resource appresourceGroup 'Microsoft.Resources/resourceGroups@2025-04-01' = {
-  name: appresourceGroupName
-  location: location
-}
 
-module network './network.bicep' = {
-  name: 'networkDeployment'
-  scope: labresourceGroup
+module servicePlan './serviceplan.bicep' = {
+  scope: appResourceGroup
+  name: 'serviceplan-deployment'
   params: {
     location: location
-    subscriptionSuffix: subscriptionSuffix
-    clientIp: clientIp
-  }
-}
-
-module testlab './testlab.bicep' = {
-  name: 'testlabDeployment'
-  scope: labresourceGroup
-  params: {
-    location: location
-    subscriptionSuffix: subscriptionSuffix
-    adminUsername: adminUsername
-    adminPassword: adminPassword
-    subnetId: network.outputs.subnetId
+    subscriptionSuffix: suffix
   }
 }
 
 module flask './flask.bicep' = {
+  scope: appResourceGroup
   name: 'flask-deployment'
-  scope: appresourceGroup
   params: {
     location: location
-    subscriptionSuffix: subscriptionSuffix
+    subscriptionSuffix: suffix
     appServicePlanId: servicePlan.outputs.appServicePlanId
-    labResourceGroupName: labresourceGroupName
-    subscriptionId: subscription().id
-    vmName: testlab.outputs.vmName
-    adminUsername: adminUsername
-    adminPassword: adminPassword
+    labResourceGroupName: labResourceGroupName
+    vmName: 'labvm-${suffix}'
+    keyVaultName: keyVaultName
+    allowedEmails: allowedEmails
+    authClientId: authClientId
+    authIssuer: authIssuer
+    authUseClientSecret: authUseClientSecret
+    githubRepository: githubRepository
   }
 }
 
-module servicePlan './serviceplan.bicep' = {
-  scope: appresourceGroup
-  name: 'serviceplan-deployment'
+module keyVault './keyvault.bicep' = {
+  scope: appResourceGroup
+  name: 'keyvault-deployment'
   params: {
     location: location
-    subscriptionSuffix: subscriptionSuffix
+    subscriptionSuffix: suffix
+    webAppPrincipalId: flask.outputs.principalId
+    adminPrincipalId: adminPrincipalId
   }
 }
 
+// Start/stop/read rights for the web app. Assigned on the subscription (not on the lab
+// resource group) so it survives the nightly delete and is in place the moment a new
+// lab is built. The role only allows reading VMs and starting/stopping them.
 module rbac './rbac.bicep' = {
-  name: 'rbacDefinitionDeployment'
+  name: 'rbac-deployment'
   params: {
-    labResourceGroupName: labresourceGroupName
-  }
-}
-
-/*module rbacAssignment './rbacAssignment.bicep' = {
-  name: 'rbacAssignmentDeployment'
-  scope: labresourceGroup
-  params: {
-    roleDefinitionId: rbac.outputs.roleDefinitionId
+    labResourceGroupName: labResourceGroupName
     principalId: flask.outputs.principalId
   }
 }
-*/
 
-module rbacAssignment './rbacAssignment.bicep' = {
-  name: 'rbacAssignmentDeployment'
-  scope: labresourceGroup
-  params: {
-    principalId: flask.outputs.principalId // <-- Uses the output from your flask module!
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b24988ac-6180-42a0-ab88-20f7382dd24c') // Virtual Machine Contributor
-  }
-}
-
-output labResourceGroupName string = labresourceGroupName
-output appResourceGroupName string = appresourceGroupName
+output appResourceGroupName string = appResourceGroupName
+output labResourceGroupName string = labResourceGroupName
 output webAppName string = flask.outputs.webAppName
 output webAppUrl string = flask.outputs.webAppUrl
-output subscriptionId string = subscription().id
-output vnetName string = network.outputs.vnetName
-output vnetId string = network.outputs.vnetId
-output subnetId string = network.outputs.subnetId
-output vmName string = network.outputs.vnetName
-output vmPublicIpAddress string = testlab.outputs.vmPublicIpAddress
-output vmPrivateIpAddress string = testlab.outputs.vmPrivateIpAddress
-output vmAdminUsername string = testlab.outputs.adminUsername
-@secure()
-output vmAdminPassword string = testlab.outputs.adminPassword
+output keyVaultName string = keyVault.outputs.vaultName
