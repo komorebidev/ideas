@@ -68,7 +68,7 @@ Notes:
 - Verify image and VM size availability in the target region.
 - Windows ARM64 Preview may have compatibility limitations.
 - Check Marketplace licensing requirements.
-- The VM also shuts itself down at 19:00 JST (`testlab.bicep`), and the whole lab resource group is deleted at the same time.
+- The VM shuts itself down at 18:30 JST (`testlab.bicep`), half an hour before the 19:00 cleanup deletes the lab, so the two don't clash.
 
 ## Check service plan tier
 

@@ -99,7 +99,8 @@ resource vm 'Microsoft.Compute/virtualMachines@2024-11-01' = {
   }
 }
 
-// Auto-shutdown configuration for 19:00 Japan Time
+// Auto-shutdown at 18:30 Japan time, half an hour before the 19:00 cleanup deletes the lab,
+// so the two never run at the same moment.
 resource autoShutdown 'Microsoft.DevTestLab/schedules@2018-09-15' = {
   name: 'shutdown-computevm-${vmName}'
   location: location
@@ -107,7 +108,7 @@ resource autoShutdown 'Microsoft.DevTestLab/schedules@2018-09-15' = {
     status: 'Enabled'
     taskType: 'ComputeVmShutdownTask'
     dailyRecurrence: {
-      time: '1900'
+      time: '1830'
     }
     timeZoneId: 'Tokyo Standard Time'
     targetResourceId: vm.id

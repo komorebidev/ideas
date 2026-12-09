@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what changed and why, in a few lines.
 
+## 2026-12-09 · VM shuts down at 18:30
+- Auto-shutdown moved from 19:00 to 18:30 so it no longer clashes with the 19:00 cleanup.
+- Applies to labs built from now on.
+
 ## 2026-12-09 · Building animation and timer
 - **Building** card now has a little hard-hat monitor stacking blocks, and an elapsed timer.
 - The page checks every 15 s and reloads only when the build is done, so the animation never freezes.
