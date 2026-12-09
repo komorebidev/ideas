@@ -27,7 +27,7 @@ Examples with `*lab*`:
 | `vmpanel-d3c0` (Test Lab web app now) | No |
 | `tango-d3c0` | No |
 
-**Anything meant to stay up must not have `lab` in its resource group name.** Test Lab's web page and Key Vault live in `vmpanel-<suffix>` for this reason. Only resource group names count: resources inside a kept group (e.g. a web app called `labapp-d3c0`) are safe.
+**Anything meant to stay up must not have `lab` in its resource group name.** Test Lab's web page and Key Vault ([komorebidev/test-lab](https://github.com/komorebidev/test-lab)) live in `vmpanel-<suffix>` for this reason. Only resource group names count: resources inside a kept group (e.g. a web app called `labapp-d3c0`) are safe.
 
 To change what is deleted, edit `$resourceGroupNamePatterns` in `Local workaround/cleanup.ps1` (or redeploy `bicep/main.bicep` with `resourceGroupNamePatterns`), then update this table.
 
