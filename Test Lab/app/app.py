@@ -1,7 +1,7 @@
 """Test Lab: build, start, stop and connect to the lab VM.
 
 The lab (testlab-<suffix>) is deleted every night at 19:00 JST. This app lives in
-testlabapp-<suffix>, which stays, so it can show that the lab is gone and rebuild it:
+vmpanel-<suffix>, which stays (no "lab" in its name), so it can show that the lab is gone and rebuild it:
 "Build lab" runs the GitHub workflow testlab-build.yml (lab.bicep).
 
 Settings come from App Service (bicep/flask.bicep). The VM username and password and

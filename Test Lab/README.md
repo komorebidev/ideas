@@ -4,7 +4,7 @@ A Windows test VM on Azure, with a web page (`labapp-<suffix>`) to build, start,
 
 * **Sign in** with an email code. Only invited emails get in.
 * **No secrets to type:** the VM username and password are in Key Vault and shown on the page.
-* **The lab is deleted every night at 19:00 JST** (Lab Cleanup). The web page stays: press **Build lab** and it's back in 5–10 minutes, with Remote Desktop allowed from your current IP.
+* **The lab is deleted every night at 19:00 JST** (Lab Cleanup deletes every resource group with "lab" in its name). The web page lives in `vmpanel-<suffix>`, so it stays: press **Build lab** and it's back in 5–10 minutes, with Remote Desktop allowed from your current IP.
 * **IP changed?** Press **Allow my IP**.
 * App code deploys itself through GitHub Actions on every push to `Test Lab/app`.
 
@@ -245,5 +245,5 @@ Normally GitHub Actions deploys the app on every push to `Test Lab/app` (workflo
 cd app
 python zip.py      # packages the app into Test Lab/app.zip (same script as Tango)
 cd ..
-./deploy.ps1       # deploys app.zip to labapp-<suffix> in testlabapp-<suffix>
+./deploy.ps1       # deploys app.zip to labapp-<suffix> in vmpanel-<suffix>
 ```

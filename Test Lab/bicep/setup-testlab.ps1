@@ -22,7 +22,7 @@
 
   In this order:
     1. Reads what is there now: app settings, Key Vault, sign-in settings.
-    2. Deploys main.bicep (resource group testlabapp-<suffix>: web app, Key Vault, role).
+    2. Deploys main.bicep (resource group vmpanel-<suffix>: web app, Key Vault, role).
     3. Saves the secrets to Key Vault (only ones that are new or changed).
     4. Restarts the app.
   Values are only held in memory while it runs; nothing is written to a file or printed.
@@ -51,7 +51,7 @@ $ErrorActionPreference = "Stop"
 $subId = az account show --query id -o tsv
 if (-not $subId) { throw "Not signed in to Azure: run az login first." }
 $suffix = $subId.Substring($subId.Length - 4)
-$rg = "testlabapp-$suffix"
+$rg = "vmpanel-$suffix"
 $app = "labapp-$suffix"
 $vault = "testlabkv-$suffix"
 Write-Host "Subscription suffix $suffix · web app $app · resource group $rg · vault $vault"

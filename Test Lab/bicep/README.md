@@ -8,13 +8,13 @@ Sign-in setup, first-time steps and the quick reference are in [ACCOUNTS-SETUP.m
 
 | | **Permanent** | **Lab (disposable)** |
 |---|---|---|
-| Resource group | `testlabapp-<suffix>` | `testlab-<suffix>` |
+| Resource group | `vmpanel-<suffix>` | `testlab-<suffix>` |
 | What's in it | Web app + plan, Key Vault `testlabkv-<suffix>` (plus a custom role on the subscription) | Network, Remote Desktop rule (NSG), public IP, VM `labvm-<suffix>`, auto-shutdown |
 | Bicep | `main.bicep` | `lab.bicep` |
 | Deployed by | `setup-testlab.ps1` (you, by hand, rarely) | The web page's **Build lab** button, or the **Test Lab · build lab** workflow |
-| Deleted at 19:00 JST? | No | Yes (the Lab Cleanup runbook deletes `testlab-*`) |
+| Deleted at 19:00 JST? | No | Yes (Lab Cleanup deletes every group matching `*lab*`) |
 
-The cleanup pattern `testlab-*` does not match `testlabapp-*`, so the web page and Key Vault stay up overnight and can rebuild the lab the next day. Don't rename the app's resource group to anything starting with `testlab-`.
+Lab Cleanup deletes **every resource group with "lab" anywhere in its name** (`*lab*` in its local `cleanup.ps1`; `lab*` in its Automation version). That's why the permanent half lives in `vmpanel-<suffix>`, with neither "lab" nor "test" in the name: it stays up overnight and can rebuild the lab. The old `testlabapp-<suffix>` was being deleted every night too. Never give the permanent group a name containing "lab".
 
 ## Three separate deploys
 
@@ -24,7 +24,9 @@ The cleanup pattern `testlab-*` does not match `testlabapp-*`, so the web page a
 | **Lab** (`lab.bicep`) | GitHub Actions `testlab-build.yml` | **Build lab** / **Allow my IP** on the page, **Run workflow** on GitHub, or a schedule |
 | **Azure setup** (`main.bicep`) | `./setup-testlab.ps1` | Only when sign-in, the invite list, secrets or Azure resources change |
 
-A `main.bicep` redeploy never touches the app code, and never touches the lab. If the web app itself is ever re-created, it starts empty: run **Test Lab · deploy app** on GitHub (**Actions** → **Run workflow**).
+A `main.bicep` redeploy never touches the app code, and never touches the lab.
+
+**Moving from `testlabapp-<suffix>`:** the web app and plan names (`labapp-<suffix>`, `testlab-plan-<suffix>`) stay the same and must be unique, so if `testlabapp-<suffix>` still exists (it's deleted at 19:00 anyway), delete it before the first `setup-testlab.ps1` run: `az group delete --name testlabapp-<suffix>`. If the web app itself is ever re-created, it starts empty: run **Test Lab · deploy app** on GitHub (**Actions** → **Run workflow**).
 
 ## Secrets: all in Key Vault
 
@@ -81,13 +83,13 @@ az appservice plan list --query "[].{Name:name, ResourceGroup:resourceGroup, Loc
 ### B1 tier paid
 
 ```powershell
-az appservice plan update --name testlab-plan-d3c0 --resource-group testlabapp-d3c0 --sku B1
+az appservice plan update --name testlab-plan-d3c0 --resource-group vmpanel-d3c0 --sku B1
 ```
 
 ### F1 Tier free
 
 ```powershell
-az appservice plan update --name testlab-plan-d3c0 --resource-group testlabapp-d3c0 --sku F1
+az appservice plan update --name testlab-plan-d3c0 --resource-group vmpanel-d3c0 --sku F1
 ```
 
 ## Get Public IP
@@ -152,26 +154,26 @@ During the deployment and configuration of this lab application, several key iss
 * **Problem:** The `AZURE_SUBSCRIPTION_ID` configuration was incorrectly stored with a `/subscriptions/` prefix, causing malformed ARM API requests.
 * **Fix:** Cleaned the setting to contain **only the raw GUID**:
   ```powershell
-  az webapp config appsettings set --name labapp-d3c0 --resource-group testlabapp-d3c0 --settings AZURE_SUBSCRIPTION_ID="<your-guid>"
+  az webapp config appsettings set --name labapp-d3c0 --resource-group vmpanel-d3c0 --settings AZURE_SUBSCRIPTION_ID="<your-guid>"
   ```
 ### 2. Free Tier CPU Quota Exhaustion
 * **Problem:** Frequent crash-loops on startup exhausted the Free (`F1`) tier's daily 60-minute CPU execution limit.
 * **Fix:** Upgraded the App Service plan temporarily to Basic (`B1`) to remove limits and provide stable build performance:
   ```powershell
-  az appservice plan update --name testlab-plan-d3c0 --resource-group testlabapp-d3c0 --sku B1
+  az appservice plan update --name testlab-plan-d3c0 --resource-group vmpanel-d3c0 --sku B1
   ```
 ### 3. Missing Runtime Dependencies (`ModuleNotFoundError`)
 * **Problem:** Azure's Oryx build engine did not automatically compile the virtual environment (`antenv`) or install `requirements.txt` packages from raw zip uploads.
 * **Fix:** Enabled remote build automation via app settings and deployed using the standard zip deployment tool:
   ```powershell
-  az webapp config appsettings set --name labapp-d3c0 --resource-group testlabapp-d3c0 --settings SCM_DO_BUILD_DURING_DEPLOYMENT=true
-  az webapp deploy --name labapp-d3c0 --resource-group testlabapp-d3c0 --src-path ../app.zip --type zip
+  az webapp config appsettings set --name labapp-d3c0 --resource-group vmpanel-d3c0 --settings SCM_DO_BUILD_DURING_DEPLOYMENT=true
+  az webapp deploy --name labapp-d3c0 --resource-group vmpanel-d3c0 --src-path ../app.zip --type zip
   ```
 ### 4. Managed Identity & Azure Permissions
 * **Problem:** The app utilizes `DefaultAzureCredential()` to perform actions on Azure VMs, but lacked identity assignment.
 * **Fix:** Enabled system-assigned managed identity on the Web App:
   ```powershell
-  az webapp identity assign --name labapp-d3c0 --resource-group testlabapp-d3c0
+  az webapp identity assign --name labapp-d3c0 --resource-group vmpanel-d3c0
   ```
 ### 5. Entra ID Authentication (`401 Unauthorized`)
 * **Problem:** Code-level security checks look for Easy Auth headers (`X-MS-CLIENT-PRINCIPAL`). Without Microsoft Entra ID configured, the app returns a `401 Authentication Required` message.
@@ -184,15 +186,15 @@ During the deployment and configuration of this lab application, several key iss
 
 1. **Set Build Flag:**
    ```powershell
-   az webapp config appsettings set --name labapp-d3c0 --resource-group testlabapp-d3c0 --settings SCM_DO_BUILD_DURING_DEPLOYMENT=true
+   az webapp config appsettings set --name labapp-d3c0 --resource-group vmpanel-d3c0 --settings SCM_DO_BUILD_DURING_DEPLOYMENT=true
    ```
 2. **Deploy Zip Package:**
    ```powershell
-   az webapp deploy --name labapp-d3c0 --resource-group testlabapp-d3c0 --src-path ../app.zip --type zip
+   az webapp deploy --name labapp-d3c0 --resource-group vmpanel-d3c0 --src-path ../app.zip --type zip
    ```
 3. **Tail Live Logs:**
    ```powershell
-   az webapp log tail --name labapp-d3c0 --resource-group testlabapp-d3c0
+   az webapp log tail --name labapp-d3c0 --resource-group vmpanel-d3c0
    ```
 
 # Azure Test Lab — RDP Client IP

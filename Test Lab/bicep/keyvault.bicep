@@ -14,7 +14,7 @@ param adminPrincipalId string = ''
 
 // Secrets live here, not in the app settings, so redeploying the Bicep never blanks them.
 // The app settings point at them with @Microsoft.KeyVault(...) references.
-// It sits in testlabapp-<suffix>, which the nightly cleanup (testlab-*) does not delete,
+// It sits in vmpanel-<suffix>, which the nightly cleanup (*lab*) does not delete,
 // so the VM password survives and every new lab VM gets the same one.
 var vaultName = 'testlabkv-${subscriptionSuffix}'
 var secretsUserRoleId = '4633458b-17de-408a-b874-0445c86b69e6'    // Key Vault Secrets User

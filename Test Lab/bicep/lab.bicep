@@ -1,7 +1,7 @@
 targetScope = 'subscription'
 
 // The DISPOSABLE half of Test Lab: network + VM in testlab-<suffix>.
-// The nightly cleanup (19:00 JST) deletes this resource group; build it again with the
+// The nightly cleanup (19:00 JST, pattern *lab*) deletes this resource group; build it again with the
 // "Build lab" button on the web page, the "Test Lab · build lab" GitHub workflow, or:
 //   az deployment sub create --location japaneast --template-file lab.bicep --parameters clientIp=<your IP>
 //
@@ -20,7 +20,7 @@ var labResourceGroupName = 'testlab-${suffix}'
 
 resource vault 'Microsoft.KeyVault/vaults@2023-07-01' existing = {
   name: 'testlabkv-${suffix}'
-  scope: resourceGroup('testlabapp-${suffix}')
+  scope: resourceGroup('vmpanel-${suffix}')
 }
 
 resource labResourceGroup 'Microsoft.Resources/resourceGroups@2025-04-01' = {

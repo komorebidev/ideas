@@ -1,31 +1,63 @@
 # Nightly Azure Resource Group Cleanup
 
-Schedule: every night at 19:00 Japan Standard Time (`Japan Standard Time`).
+Every night at 19:00 Japan time, resource groups whose names match a wildcard pattern are deleted.
 
-## Important
-- Deployment defaults to `dryRun = false`: matching resource groups are deleted.
-- Keep the Automation Account's containing resource group excluded from all cleanup patterns.
-- The Automation Account's managed identity receives subscription-level `Contributor` in this initial template. This is broad authority; use a custom role if you want narrower permissions.
-- Bicep provisions the Automation Account, runbook resource, schedule, job association, and role assignment. The local PowerShell runbook content must be imported and published separately after deployment.
+## What gets deleted (check this before naming anything)
 
-## Deploy
+> [!WARNING]
+> **Any resource group with `lab` anywhere in its name is deleted every night** (local version, used on student accounts). Matching ignores upper/lower case.
+
+There are two versions, with different patterns:
+
+| | **Local workaround** (student accounts) | **Azure Automation** |
+|---|---|---|
+| Where it runs | Windows Task Scheduler on your PC, 19:00 local time | Automation Account `aa-nightly-rg-cleanup`, 19:00 JST |
+| Why | Azure student accounts can't deploy to the region Automation needs | |
+| Pattern | `*lab*` (in `Local workaround/cleanup.ps1`) | `lab*` (default `resourceGroupNamePatterns` in `bicep/main.bicep`) |
+| Kept even if it matches | Nothing | Its own resource group (`rg-nightly-cleanup`) |
+| Dry run | `$dryRun = $false` in `cleanup.ps1` | `dryRun = false` by default |
+
+Examples with `*lab*`:
+
+| Resource group | Deleted? |
+|---|---|
+| `testlab-d3c0` (Test Lab VM) | Yes |
+| `natgw-lab-d3c0` | Yes |
+| `testlabapp-d3c0` (old Test Lab web app) | **Yes** (that's why it moved) |
+| `vmpanel-d3c0` (Test Lab web app now) | No |
+| `tango-d3c0` | No |
+
+**Anything meant to stay up must not have `lab` in its resource group name.** Test Lab's web page and Key Vault live in `vmpanel-<suffix>` for this reason. Only resource group names count: resources inside a kept group (e.g. a web app called `labapp-d3c0`) are safe.
+
+To change what is deleted, edit `$resourceGroupNamePatterns` in `Local workaround/cleanup.ps1` (or redeploy `bicep/main.bicep` with `resourceGroupNamePatterns`), then update this table.
+
+## Azure Automation version
+
+- The Automation Account's managed identity gets subscription-level `Contributor`. This is broad; use a custom role if you want narrower permissions.
+- Keep the Automation Account's own resource group excluded (it is, by name, via `ExcludedResourceGroupName`).
+- `automation.bicep` imports and publishes `runbook.ps1`, creates the 19:00 JST schedule and links them, all through a deployment script. No manual import is needed.
+- The schedule's parameters are set only the first time. To change the patterns later, edit the schedule link in the portal (Automation Account → Runbooks → `NightlyResourceGroupCleanup` → Schedules → Parameters), or delete the link and redeploy.
+
+### Deploy
+
 ```bash
 az deployment sub create \
-  --location japaneast \
+  --location japanwest \
   --template-file main.bicep \
-  --parameters cleanupResourceGroupName=rg-nightly-cleanup \
-               automationAccountName=aa-nightly-rg-cleanup \
-               resourceGroupNamePatterns='["testlab-*","natgw-lab-*"]' \
-               dryRun=false
+  --parameters resourceGroupNamePatterns='["lab*"]' dryRun=true
 ```
 
-## Manual import and publish the script
-In Azure Portal, open Automation Account `aa-nightly-rg-cleanup` -> Runbooks -> `NightlyResourceGroupCleanup`, edit/import the content from `runbook.ps1`, then Publish. Make sure Az.Accounts and Az.Resources modules are available in the Automation Account runtime environment.
+### Validate
 
-## Validate
-Run the runbook manually with dry-run enabled and inspect its output. After confirming the precise matches, redeploy with `dryRun=false`.
+Run the runbook manually with dry run on and check the list it prints. When the matches are right, redeploy with `dryRun=false`.
+
+## Local workaround
+
+See [Local workaround/README.md](Local%20workaround/README.md): certificate sign-in, `set_task.ps1` to register the 19:00 task, and how to run it by hand.
 
 ## Files
-- `main.bicep`: subscription-scope entry point, cleanup resource group, and subscription RBAC
-- `automation.bicep`: Automation Account, runbook metadata, schedule, and job association
-- `runbook.ps1`: wildcard matching and cleanup execution
+
+- `bicep/main.bicep`: subscription-scope entry point, cleanup resource group, subscription RBAC, default patterns
+- `bicep/automation.bicep`: Automation Account, runbook import and publish, schedule, job link
+- `bicep/runbook.ps1`: wildcard matching and cleanup (Automation version)
+- `Local workaround/cleanup.ps1`: wildcard matching and cleanup (local version, patterns at the top)

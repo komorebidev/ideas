@@ -56,6 +56,8 @@ az account show --output table     # the subscription ID must end in your <suffi
     -Issuer "https://tangousers.ciamlogin.com/<tenant ID>/v2.0"
 ```
 
+If the old `testlabapp-<suffix>` resource group still exists, delete it first (`az group delete --name testlabapp-<suffix>`): the web app keeps its name `labapp-<suffix>`, which can only exist once. The new home is `vmpanel-<suffix>`, which the nightly cleanup doesn't touch.
+
 It asks for the GitHub token from step 3. Press **Enter** to skip it for now and add it later with `-GitHubToken`.
 
 It, in order:
@@ -109,6 +111,7 @@ Then push anything to `Test Lab/app` (or **Actions** → **Test Lab · deploy ap
 | What happened | Why | Fix |
 |---|---|---|
 | VM password typed by hand on every deploy (`${today}Pass!`) | `main.bicep` built the lab and the app together, with the password as a parameter | The password lives in Key Vault; `lab.bicep` reads it itself |
+| The web page and its settings disappeared every night | Lab Cleanup deletes every resource group with `lab` in its name (`*lab*`), and the app was in `testlabapp-<suffix>` | The app moved to `vmpanel-<suffix>` (no `lab`, no `test`). Delete the old group before the first run |
 | The web page lost its permission every night | The role was given on `testlab-<suffix>`, which the cleanup deletes | The role is given on the subscription; it only allows reading VMs and starting/stopping them |
 | Remote Desktop blocked after deploying from a Codespace | The IP lookup returned the Codespace's IP, not the PC's | The page uses the IP your browser connects from (**Build lab** / **Allow my IP**) |
 | Worried the build logs show IP addresses | The repo is public, so Actions logs are public | The workflow masks the IP and prints no outputs |

@@ -2,6 +2,7 @@
 
 * Azure student accounts cannot deploy to the region which is needed by Azure automation resource
 * Run locally instead
+* **Deletes every resource group with `lab` anywhere in its name** (`*lab*` at the top of `cleanup.ps1`, no exceptions). Keep that word out of anything that must stay up
 * Use self signed certificate to authenticate as a service principal to Azure
 * Change the thumbprint in the cleanup script if changing host to run from
 

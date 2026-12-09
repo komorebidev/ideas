@@ -1,8 +1,9 @@
 targetScope = 'subscription'
 
-// The PERMANENT half of Test Lab: the web app and its Key Vault, in testlabapp-<suffix>.
-// The nightly cleanup deletes resource groups matching testlab-*, which does not match
-// testlabapp-*, so all of this stays up and the page can rebuild the lab.
+// The PERMANENT half of Test Lab: the web app and its Key Vault, in vmpanel-<suffix>.
+// The nightly cleanup (Lab Cleanup) deletes every resource group with "lab" in its name
+// (pattern *lab*). "vmpanel" has neither "lab" nor "test" in it, so all of this stays up
+// and the page can rebuild the lab. Don't rename it to anything containing "lab".
 // The DISPOSABLE half (network + VM in testlab-<suffix>) is lab.bicep.
 //
 // Deploy only with setup-testlab.ps1: it saves the secrets to Key Vault after this runs.
@@ -29,7 +30,7 @@ param adminPrincipalId string = ''
 param githubRepository string = 'komorebidev/ideas'
 
 var suffix = substring(subscription().id, length(subscription().id) - 4, 4)
-var appResourceGroupName = 'testlabapp-${suffix}'
+var appResourceGroupName = 'vmpanel-${suffix}'
 var labResourceGroupName = 'testlab-${suffix}'
 var keyVaultName = 'testlabkv-${suffix}'
 
